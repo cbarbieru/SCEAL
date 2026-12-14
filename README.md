@@ -12,6 +12,7 @@ This repository provides a comprehensive environment for deploying, orchestratin
      - 3.3.1 [VM and Cluster Setup](#331-vm-and-cluster-setup-2-node-k3s)
      - 3.3.2 [Kubernetes Resource Deployment](#332-kubernetes-resource-deployment)
      - 3.3.3 [Port Forwarding](#333-port-forwarding)
+   - 3.4 [Local](#34-local)
 4. [Demo Voting DApp](#4-demo-voting-dapp)
    - 4.1 [Build the Docker Images](#41-build-the-docker-images)
    - 4.2 [Deploy on the Kubernetes Test Bed](#42-deploy-on-the-kubernetes-test-bed)
@@ -25,7 +26,7 @@ This repository provides a comprehensive environment for deploying, orchestratin
 
 The project is structured to support a complete research and development lifecycle for L2 infrastructure:
 
-- **`test-bed/`**: The environments the research runs against — `builder-playground` (L1/L2 devnet CLI), `sgx` (TEE-based auditable block building), and `k8s` (the Optimism stack on Kubernetes).
+- **`test-bed/`**: The environments the research runs against — `builder-playground` (L1/L2 devnet CLI), `sgx` (TEE-based auditable block building), `k8s` (the Optimism stack on Kubernetes) and `local` (the demo dapp plus a vanilla L1 on a single machine).
 - **`demo-voting-dapp/`**: A full-stack decentralized application (DApp) used as a real-world use case, exercised against the test beds above.
 - **`test-cases/`**: Load and smoke test scenarios, each scoped to the test bed it targets.
 
@@ -280,6 +281,20 @@ ssh -J <user>@<jump-host> \
   -L 8545:localhost:8545 \
   ubuntu@<MASTER_IP>
 ```
+
+---
+
+### 3.4 Local
+
+[`test-bed/local`](test-bed/local/README.md) runs the [demo voting dapp](#4-demo-voting-dapp) (MongoDB, backend, frontend) from one `docker-compose.yml` on a single machine. The chain is a vanilla L1 (no PBS, external builder or bundler) started by the `builder-playground` fork as its own compose project; the dapp joins that project's network and reaches the chain at `http://el:8545`:
+
+```bash
+cd test-bed/local
+./start.sh     # builder-playground start l1, then docker compose up -d --build
+./stop.sh      # add --clean to remove the data and the L1 session
+```
+
+See its [README](test-bed/local/README.md) for the setup.
 
 ---
 

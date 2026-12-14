@@ -1,0 +1,68 @@
+# Local test bed: demo-voting-dapp (MongoDB + backend + frontend) on one machine,
+# connected to a vanilla L1 devnet started by the builder-playground fork.
+#
+# The L1 runs as its own compose project (started by `builder-playground start l1`);
+# this project only joins its network, so the backend reaches the chain at http://el:8545.
+# Start everything with ./start.sh (it starts the L1 first, then this file).
+
+name: sceal-local
+
+services:
+  mongodb:
+    image: docker.io/library/mongo:7
+    restart: unless-stopped
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks: [dapp]
+
+  be:
+    image: ${BE_IMAGE:-localhost/online-voting-be:local}
+    build: ../../demo-voting-dapp/be
+    restart: on-failure
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    environment:
+      PLAYGROUND_API_URL: ${L1_RPC_URL:-http://el:8545}
+      CURRENT_PROVIDER: Playground
+      MONGODB_URI: mongodb://mongodb:27017/voting_db
+      # Dev account #0, prefunded in the builder-playground L1 genesis. Never use a real key here.
+      PRIVATE_KEY: ${PRIVATE_KEY:-0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80}
+      COMMIT_REVEAL_SECRET: ${COMMIT_REVEAL_SECRET:-local-dev-secret}
+      WALLET_POOL_SIZE: ${WALLET_POOL_SIZE:-10}
+      NUM_USERS: ${NUM_USERS:-501}
+      CREATE_USERS: ${CREATE_USERS:-true}
+      SEED_ELECTION: ${SEED_ELECTION:-true}
+      OUTPUT_DIR: /output
+    volumes:
+      # Voter CSVs for the load-online-voting JMeter test end up in ./output
+      - ./output:/output
+    ports:
+      - "${BE_PORT:-8080}:8080"
+    networks: [dapp, l1]
+
+  fe:
+    image: ${FE_IMAGE:-localhost/online-voting-fe:local}
+    build: ../../demo-voting-dapp/fe
+    restart: unless-stopped
+    depends_on: [be]
+    environment:
+      BACKEND_URL: http://be:8080
+    ports:
+      - "${FE_PORT:-3030}:3030"
+    networks: [dapp]
+
+networks:
+  dapp: {}
+  # Created by builder-playground (`start l1 --network <name>`), so it must exist before `up`.
+  l1:
+    external: true
+    name: ${L1_NETWORK:-sceal-local-l1}
+
+volumes:
+  mongo-data: {}
